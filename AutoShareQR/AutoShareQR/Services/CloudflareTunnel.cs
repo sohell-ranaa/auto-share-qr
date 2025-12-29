@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.RegularExpressions;
+using System.IO;
 
 namespace AutoShareQR.Services;
 
@@ -32,7 +33,8 @@ public class CloudflareTunnel : IDisposable
         var startInfo = new ProcessStartInfo
         {
             FileName = cloudflaredPath,
-            Arguments = $"tunnel --url http://localhost:{_localPort}",
+            // Use 127.0.0.1 to match FileServer listener
+            Arguments = $"tunnel --url http://127.0.0.1:{_localPort}",
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -92,6 +94,10 @@ public class CloudflareTunnel : IDisposable
                     PublicUrl = await urlTcs.Task;
                     if (PublicUrl != null)
                     {
+                        // Wait for DNS propagation
+                        OnStatusChanged?.Invoke("Waiting for DNS propagation...");
+                        await Task.Delay(3000, cancellationToken);
+
                         OnStatusChanged?.Invoke("Tunnel established!");
                         return true;
                     }
@@ -116,9 +122,29 @@ public class CloudflareTunnel : IDisposable
         var appDir = AppDomain.CurrentDomain.BaseDirectory;
         var localPath = Path.Combine(appDir, "cloudflared.exe");
 
+        Debug.WriteLine($"[cloudflared] Checking app directory: {localPath}");
         if (File.Exists(localPath))
         {
+            Debug.WriteLine($"[cloudflared] Found at: {localPath}");
             return localPath;
+        }
+
+        // Check in Program Files installation directory
+        var installPaths = new[]
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "AutoShareQR", "cloudflared.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "AutoShareQR", "cloudflared.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AutoShareQR", "cloudflared.exe"),
+        };
+
+        foreach (var path in installPaths)
+        {
+            Debug.WriteLine($"[cloudflared] Checking install path: {path}");
+            if (File.Exists(path))
+            {
+                Debug.WriteLine($"[cloudflared] Found at: {path}");
+                return path;
+            }
         }
 
         // Check if in PATH
@@ -128,6 +154,7 @@ public class CloudflareTunnel : IDisposable
             var fullPath = Path.Combine(path, "cloudflared.exe");
             if (File.Exists(fullPath))
             {
+                Debug.WriteLine($"[cloudflared] Found in PATH: {fullPath}");
                 return fullPath;
             }
         }
@@ -144,6 +171,7 @@ public class CloudflareTunnel : IDisposable
         {
             if (File.Exists(path))
             {
+                Debug.WriteLine($"[cloudflared] Found at common path: {path}");
                 return path;
             }
         }
@@ -151,6 +179,7 @@ public class CloudflareTunnel : IDisposable
         // Try to download
         OnStatusChanged?.Invoke("Downloading cloudflared...");
         var downloader = new CloudflaredDownloader();
+        downloader.OnStatusChanged += s => OnStatusChanged?.Invoke(s);
         var downloaded = await downloader.DownloadAsync(localPath);
 
         return downloaded ? localPath : null;

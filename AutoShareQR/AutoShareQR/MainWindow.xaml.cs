@@ -46,10 +46,7 @@ public partial class MainWindow : Window
             // Validate file/folder
             if (!File.Exists(_filePath) && !Directory.Exists(_filePath))
             {
-                _session.StatusMessage = "Error: File or folder not found.";
-                MessageBox.Show($"The specified path does not exist:\n{_filePath}",
-                    "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-                Close();
+                _session.StatusMessage = $"Error: Path not found:\n{_filePath}";
                 return;
             }
 
@@ -91,7 +88,6 @@ public partial class MainWindow : Window
                 Dispatcher.Invoke(() =>
                 {
                     _session.StatusMessage = $"Error: {error}";
-                    MessageBox.Show(error, "Tunnel Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 });
             };
 
@@ -99,7 +95,7 @@ public partial class MainWindow : Window
 
             if (!tunnelStarted || string.IsNullOrEmpty(_tunnel.PublicUrl))
             {
-                _session.StatusMessage = "Failed to establish tunnel.";
+                _session.StatusMessage = "Failed to establish tunnel. Check your internet connection.";
                 return;
             }
 
@@ -161,38 +157,31 @@ public partial class MainWindow : Window
         }
     }
 
-    private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (e.ClickCount == 2)
-        {
-            // Double-click: do nothing (no maximize for this window)
-            return;
-        }
-        DragMove();
-    }
-
-    private void CloseButton_Click(object sender, RoutedEventArgs e)
-    {
-        Close();
-    }
-
     private void CopyUrl_Click(object sender, RoutedEventArgs e)
     {
         if (!string.IsNullOrEmpty(_session.PublicUrl))
         {
-            Clipboard.SetText(_session.PublicUrl);
-
-            // Show brief feedback
-            var originalContent = ((System.Windows.Controls.Button)sender).Content;
-            ((System.Windows.Controls.Button)sender).Content = "Copied!";
-
-            var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
-            timer.Tick += (s, args) =>
+            try
             {
-                ((System.Windows.Controls.Button)sender).Content = originalContent;
-                timer.Stop();
-            };
-            timer.Start();
+                Clipboard.SetText(_session.PublicUrl);
+
+                // Show brief feedback
+                var originalContent = ((System.Windows.Controls.Button)sender).Content;
+                ((System.Windows.Controls.Button)sender).Content = "Copied!";
+
+                var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+                timer.Tick += (s, args) =>
+                {
+                    ((System.Windows.Controls.Button)sender).Content = originalContent;
+                    timer.Stop();
+                };
+                timer.Start();
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Clipboard error: {ex.Message}");
+                _session.StatusMessage = "Failed to copy to clipboard";
+            }
         }
     }
 

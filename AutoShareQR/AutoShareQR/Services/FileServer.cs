@@ -1,6 +1,8 @@
 using System.IO.Compression;
+using System.IO;
 using System.Net;
 using System.Text;
+using System.Web;
 using AutoShareQR.Models;
 
 namespace AutoShareQR.Services;
@@ -12,6 +14,7 @@ public class FileServer : IDisposable
     private readonly CancellationTokenSource _cts;
     private Task? _serverTask;
     private bool _disposed;
+    private string? _tempZipPath;
 
     public int Port { get; }
     public event Action? OnDownloadStarted;
@@ -26,7 +29,7 @@ public class FileServer : IDisposable
         Port = port == 0 ? FindAvailablePort() : port;
 
         _listener = new HttpListener();
-        _listener.Prefixes.Add($"http://localhost:{Port}/");
+        _listener.Prefixes.Add($"http://127.0.0.1:{Port}/");
     }
 
     private static int FindAvailablePort()
@@ -75,6 +78,19 @@ public class FileServer : IDisposable
 
         try
         {
+            // Add CORS headers for cloudflared tunnel
+            response.Headers.Add("Access-Control-Allow-Origin", "*");
+            response.Headers.Add("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
+            response.Headers.Add("Access-Control-Allow-Headers", "Content-Type");
+
+            // Handle preflight
+            if (request.HttpMethod == "OPTIONS")
+            {
+                response.StatusCode = 204;
+                response.Close();
+                return;
+            }
+
             // Check if session has expired
             if (DateTime.Now > _session.ExpiryTime)
             {
@@ -84,17 +100,19 @@ public class FileServer : IDisposable
 
             var path = request.Url?.AbsolutePath ?? "/";
 
-            // Handle download request
-            if (path.StartsWith($"/download/{_session.Token}") || path == "/download" || path == "/")
+            // Handle any path - cloudflared might strip the path
+            if (path == "/" || path.StartsWith("/download") || path.Contains(_session.Token))
             {
                 OnDownloadStarted?.Invoke();
                 await ServeFile(response);
                 OnDownloadCompleted?.Invoke();
-                _session.DownloadCount++;
             }
             else
             {
-                await SendErrorResponse(response, 404, "Not Found", "The requested resource was not found.");
+                // Accept any request as a download request for simplicity
+                OnDownloadStarted?.Invoke();
+                await ServeFile(response);
+                OnDownloadCompleted?.Invoke();
             }
         }
         catch (Exception ex)
@@ -102,13 +120,13 @@ public class FileServer : IDisposable
             System.Diagnostics.Debug.WriteLine($"Request handling error: {ex.Message}");
             try
             {
-                await SendErrorResponse(response, 500, "Server Error", "An error occurred while processing your request.");
+                await SendErrorResponse(response, 500, "Server Error", $"An error occurred: {ex.Message}");
             }
             catch { }
         }
         finally
         {
-            response.Close();
+            try { response.Close(); } catch { }
         }
     }
 
@@ -120,13 +138,19 @@ public class FileServer : IDisposable
 
         if (_session.IsFolder)
         {
-            // Serve folder as ZIP
+            // Create temp ZIP file for folder
+            if (_tempZipPath == null || !File.Exists(_tempZipPath))
+            {
+                _tempZipPath = Path.Combine(Path.GetTempPath(), $"autoshareqr_{_session.Token}.zip");
+                if (File.Exists(_tempZipPath))
+                    File.Delete(_tempZipPath);
+                ZipFile.CreateFromDirectory(_session.FilePath, _tempZipPath, CompressionLevel.Fastest, false);
+            }
+
             fileName = $"{_session.FileName}.zip";
-            var zipStream = new MemoryStream();
-            ZipFile.CreateFromDirectory(_session.FilePath, zipStream, CompressionLevel.Fastest, false);
-            zipStream.Position = 0;
-            contentStream = zipStream;
-            contentLength = zipStream.Length;
+            var fileInfo = new FileInfo(_tempZipPath);
+            contentStream = new FileStream(_tempZipPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            contentLength = fileInfo.Length;
             response.ContentType = "application/zip";
         }
         else
@@ -142,7 +166,9 @@ public class FileServer : IDisposable
         try
         {
             response.ContentLength64 = contentLength;
-            response.AddHeader("Content-Disposition", $"attachment; filename=\"{fileName}\"");
+            // Encode filename for Content-Disposition header
+            var encodedFileName = HttpUtility.UrlEncode(fileName);
+            response.AddHeader("Content-Disposition", $"attachment; filename=\"{fileName}\"; filename*=UTF-8''{encodedFileName}");
             response.StatusCode = 200;
 
             await contentStream.CopyToAsync(response.OutputStream);
@@ -165,10 +191,10 @@ public class FileServer : IDisposable
     <style>
         body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
                display: flex; justify-content: center; align-items: center; height: 100vh;
-               margin: 0; background: #1a1a2e; color: #eee; }}
-        .container {{ text-align: center; padding: 40px; }}
-        h1 {{ color: #e94560; margin-bottom: 10px; }}
-        p {{ color: #aaa; }}
+               margin: 0; background: #f5f5f5; color: #333; }}
+        .container {{ text-align: center; padding: 40px; background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }}
+        h1 {{ color: #c42b1c; margin-bottom: 10px; }}
+        p {{ color: #666; }}
     </style>
 </head>
 <body>
@@ -229,6 +255,15 @@ public class FileServer : IDisposable
     {
         _cts.Cancel();
         _listener.Stop();
+        CleanupTempFiles();
+    }
+
+    private void CleanupTempFiles()
+    {
+        if (_tempZipPath != null && File.Exists(_tempZipPath))
+        {
+            try { File.Delete(_tempZipPath); } catch { }
+        }
     }
 
     public void Dispose()
@@ -240,6 +275,7 @@ public class FileServer : IDisposable
         _listener.Stop();
         _listener.Close();
         _cts.Dispose();
+        CleanupTempFiles();
 
         GC.SuppressFinalize(this);
     }

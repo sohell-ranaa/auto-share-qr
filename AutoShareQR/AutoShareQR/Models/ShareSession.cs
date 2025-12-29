@@ -32,7 +32,13 @@ public class ShareSession : INotifyPropertyChanged
     public long FileSize
     {
         get => _fileSize;
-        set => SetField(ref _fileSize, value);
+        set
+        {
+            if (SetField(ref _fileSize, value))
+            {
+                OnPropertyChanged(nameof(FileSizeFormatted));
+            }
+        }
     }
 
     public bool IsFolder

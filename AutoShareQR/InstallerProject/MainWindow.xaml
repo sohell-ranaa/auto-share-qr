@@ -1,0 +1,168 @@
+<Window x:Class="AutoShareQRSetup.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AutoShareQR Setup"
+        Height="420" Width="550"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="NoResize"
+        Background="#F0F0F0">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="60"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="50"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header Banner -->
+        <Border Grid.Row="0" Background="White" BorderBrush="#DFDFDF" BorderThickness="0,0,0,1">
+            <Grid Margin="20,0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Image x:Name="AppIcon" Width="32" Height="32" Margin="0,0,12,0"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="AutoShareQR Setup" FontSize="16" FontWeight="SemiBold" Foreground="#1F1F1F"/>
+                        <TextBlock Text="Version 1.0.0" FontSize="11" Foreground="#666666"/>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Content Area -->
+        <Border Grid.Row="1" Background="White" Margin="20,20,20,10">
+            <Grid>
+                <!-- Page 1: Welcome -->
+                <StackPanel x:Name="WelcomePage" Visibility="Visible" Margin="20">
+                    <TextBlock Text="Welcome to AutoShareQR Setup Wizard"
+                               FontSize="18" FontWeight="SemiBold" Foreground="#1F1F1F"
+                               Margin="0,0,0,16"/>
+
+                    <TextBlock TextWrapping="Wrap" Foreground="#333333" FontSize="13" LineHeight="22">
+                        This wizard will install AutoShareQR on your computer.
+                    </TextBlock>
+
+                    <TextBlock TextWrapping="Wrap" Foreground="#333333" FontSize="13" LineHeight="22" Margin="0,16,0,0">
+                        AutoShareQR allows you to share files and folders instantly by generating a QR code.
+                        Simply right-click any file or folder and select "Share via QR" to create a shareable link.
+                    </TextBlock>
+
+                    <Border Background="#F5F5F5" BorderBrush="#E0E0E0" BorderThickness="1"
+                            CornerRadius="4" Padding="16" Margin="0,20,0,0">
+                        <StackPanel>
+                            <TextBlock Text="This will install:" FontWeight="SemiBold" Foreground="#333333" Margin="0,0,0,8"/>
+                            <StackPanel Margin="8,0,0,0">
+                                <TextBlock Foreground="#555555" FontSize="12">
+                                    <Run Text="&#8226;"/> AutoShareQR application
+                                </TextBlock>
+                                <TextBlock Foreground="#555555" FontSize="12" Margin="0,4,0,0">
+                                    <Run Text="&#8226;"/> Cloudflare Tunnel (for secure sharing)
+                                </TextBlock>
+                                <TextBlock Foreground="#555555" FontSize="12" Margin="0,4,0,0">
+                                    <Run Text="&#8226;"/> Windows Explorer context menu integration
+                                </TextBlock>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock TextWrapping="Wrap" Foreground="#666666" FontSize="12" Margin="0,20,0,0">
+                        Click Install to continue, or Cancel to exit Setup.
+                    </TextBlock>
+                </StackPanel>
+
+                <!-- Page 2: Installing -->
+                <StackPanel x:Name="InstallingPage" Visibility="Collapsed" Margin="20" VerticalAlignment="Center">
+                    <TextBlock Text="Installing AutoShareQR..."
+                               FontSize="16" FontWeight="SemiBold" Foreground="#1F1F1F"
+                               HorizontalAlignment="Center" Margin="0,0,0,24"/>
+
+                    <ProgressBar x:Name="InstallProgress"
+                                 Height="20" Minimum="0" Maximum="100" Value="0"
+                                 Margin="40,0"/>
+
+                    <TextBlock x:Name="InstallStatus"
+                               Text="Preparing installation..."
+                               Foreground="#666666" FontSize="12"
+                               HorizontalAlignment="Center"
+                               Margin="0,12,0,0"/>
+                </StackPanel>
+
+                <!-- Page 3: Complete -->
+                <StackPanel x:Name="CompletePage" Visibility="Collapsed" Margin="20">
+                    <TextBlock Text="Installation Complete"
+                               FontSize="18" FontWeight="SemiBold" Foreground="#1F1F1F"
+                               Margin="0,0,0,16"/>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                        <Border Width="48" Height="48" Background="#DFF6DD" CornerRadius="24">
+                            <TextBlock Text="&#x2713;" FontSize="24" Foreground="#107C10"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="AutoShareQR has been installed successfully."
+                                   Foreground="#333333" FontSize="13"
+                                   VerticalAlignment="Center" Margin="12,0,0,0"/>
+                    </StackPanel>
+
+                    <Border Background="#F5F5F5" BorderBrush="#E0E0E0" BorderThickness="1"
+                            CornerRadius="4" Padding="16" Margin="0,8,0,0">
+                        <StackPanel>
+                            <TextBlock Text="How to use:" FontWeight="SemiBold" Foreground="#333333" Margin="0,0,0,8"/>
+                            <StackPanel Margin="8,0,0,0">
+                                <TextBlock Foreground="#555555" FontSize="12">
+                                    <Run Text="1."/> Right-click any file or folder in Windows Explorer
+                                </TextBlock>
+                                <TextBlock Foreground="#555555" FontSize="12" Margin="0,4,0,0">
+                                    <Run Text="2."/> Select "Share via QR" from the context menu
+                                </TextBlock>
+                                <TextBlock Foreground="#555555" FontSize="12" Margin="0,4,0,0">
+                                    <Run Text="3."/> Scan the QR code with your phone to download
+                                </TextBlock>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock TextWrapping="Wrap" Foreground="#666666" FontSize="12" Margin="0,20,0,0">
+                        Click Finish to close the Setup Wizard.
+                    </TextBlock>
+                </StackPanel>
+
+                <!-- Page 4: Error -->
+                <StackPanel x:Name="ErrorPage" Visibility="Collapsed" Margin="20">
+                    <TextBlock Text="Installation Failed"
+                               FontSize="18" FontWeight="SemiBold" Foreground="#C42B1C"
+                               Margin="0,0,0,16"/>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                        <Border Width="48" Height="48" Background="#FDE7E9" CornerRadius="24">
+                            <TextBlock Text="&#x2717;" FontSize="24" Foreground="#C42B1C"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="Setup was unable to install AutoShareQR."
+                                   Foreground="#333333" FontSize="13"
+                                   VerticalAlignment="Center" Margin="12,0,0,0"/>
+                    </StackPanel>
+
+                    <Border Background="#FDE7E9" BorderBrush="#C42B1C" BorderThickness="1"
+                            CornerRadius="4" Padding="12" Margin="0,8,0,0">
+                        <TextBlock x:Name="ErrorMessage"
+                                   TextWrapping="Wrap" Foreground="#333333" FontSize="12"/>
+                    </Border>
+
+                    <TextBlock TextWrapping="Wrap" Foreground="#666666" FontSize="12" Margin="0,20,0,0">
+                        Click Close to exit the Setup Wizard.
+                    </TextBlock>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Footer -->
+        <Border Grid.Row="2" Background="#F0F0F0" BorderBrush="#DFDFDF" BorderThickness="0,1,0,0">
+            <Grid Margin="20,0">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="CancelButton" Content="Cancel" Width="85" Height="26"
+                            Margin="0,0,8,0" Click="Cancel_Click"/>
+                    <Button x:Name="NextButton" Content="Install" Width="85" Height="26"
+                            IsDefault="True" Click="Next_Click"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
